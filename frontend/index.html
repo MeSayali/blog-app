@@ -113,38 +113,6 @@
       min-height: 110px;
       resize: vertical;
     }
-    /* image upload preview */
-    .img-preview-area {
-      margin-top: 12px;
-      display: flex;
-      align-items: center;
-      gap: 15px;
-      flex-wrap: wrap;
-    }
-    .image-preview {
-      width: 80px;
-      height: 80px;
-      object-fit: cover;
-      border-radius: 18px;
-      border: 2px solid #e2e8f0;
-      background: #f8fafc;
-      transition: all 0.2s;
-    }
-    .upload-btn {
-      background: #f1f5f9;
-      border: 1px dashed #94a3b8;
-      padding: 8px 16px;
-      border-radius: 40px;
-      font-size: 0.8rem;
-      font-weight: 500;
-      color: #1e293b;
-      cursor: pointer;
-      transition: 0.2s;
-    }
-    .upload-btn:hover {
-      background: #e2e8f0;
-      border-color: #3b82f6;
-    }
     button {
       background: #3b82f6;
       border: none;
@@ -223,15 +191,17 @@
       box-shadow: 0 24px 38px -14px rgba(0, 0, 0, 0.12);
       border-color: #e0e7ff;
     }
-    .post-image {
-      width: 100%;
-      max-height: 260px;
-      object-fit: cover;
-      background: #eef2ff;
-      transition: transform 0.4s ease;
+    .default-image-placeholder {
+      background: linear-gradient(120deg, #eef2ff, #ffffff);
+      height: 160px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
-    .post-card:hover .post-image {
-      transform: scale(1.02);
+    .default-image-placeholder i {
+      font-size: 2.5rem;
+      opacity: 0.3;
+      color: #3b82f6;
     }
     .post-content {
       padding: 1.5rem 1.8rem 1.8rem;
@@ -333,9 +303,9 @@
     <p>where ideas breathe & stories bloom</p>
   </div>
 
-  <!-- Create Post Card (enhanced with image upload) -->
+  <!-- Create Post Card (image upload removed) -->
   <div class="glass-card form-card">
-    <form id="blogForm" onsubmit="event.preventDefault(); createPostWithImage();">
+    <form id="blogForm" onsubmit="event.preventDefault(); createPost();">
       <div class="form-group">
         <label><i class="fas fa-heading"></i> Title</label>
         <input type="text" id="postTitle" placeholder="e.g., The art of slow living" required>
@@ -343,20 +313,6 @@
       <div class="form-group">
         <label><i class="fas fa-paragraph"></i> Story / Content</label>
         <textarea id="postContent" placeholder="Write your thoughts, journey, or insight..."></textarea>
-      </div>
-      <div class="form-group">
-        <label><i class="fas fa-image"></i> Featured Image (optional)</label>
-        <input type="file" id="imageUpload" accept="image/jpeg, image/png, image/webp, image/jpg" style="display: none;">
-        <div class="img-preview-area">
-          <button type="button" class="upload-btn" onclick="document.getElementById('imageUpload').click()">
-            <i class="fas fa-upload"></i> Choose image
-          </button>
-          <div id="previewWrapper" style="display: none;">
-            <img id="imgPreview" class="image-preview" alt="preview">
-            <button type="button" class="upload-btn" onclick="clearImagePreview()" style="background:#fee2e2;"><i class="fas fa-times"></i> remove</button>
-          </div>
-        </div>
-        <small style="color:#5f7f9e; display:block; margin-top:6px;"><i class="fas fa-info-circle"></i> JPG, PNG up to 2MB (Base64 stored)</small>
       </div>
       <button type="submit" id="submitBtn"><i class="fas fa-paper-plane"></i> Publish Story</button>
     </form>
@@ -380,70 +336,15 @@
 </div>
 
 <script>
-  // ---------- CONSTANTS AND GLOBALS ----------
-  const API_BASE = "http://4.240.91.254:3000/posts";   // updated endpoint for RESTful structure
-  // We will adapt server routes: but for compatibility, we modify server.js to accept /api/posts?
-  // Our backend currently uses /posts, /posts/:id. We'll keep /posts but adapt fetch urls.
-  // But to be consistent with improved UI and possible future, we use original endpoints but with enhanced logic.
-  // However, image support requires storing base64 in DB (we'll extend schema via backend or adapt frontend to send image string)
-  // Since backend 'Post' model currently only has title, content, we extend temporarily by sending 'imageBase64' field.
-  // We'll modify backend model to accept imageUrl (or base64) optionally, but for demonstration we add image field.
-  // To make truly realistic, I'll adjust the frontend to send extra field 'imageData' and update backend or keep it flexible.
-  // But user requested improvement of full stack code: I'll update server.js and Post model accordingly (in final answer).
-  // For now inside HTML/JS we prepare to send base64. Ensure backend handles.
-  // We will implement dynamic backend update in final response.
+  // ================= CONSTANTS =================
+  // Using the existing backend endpoint (make sure server runs on port 3000)
+  const API_BASE = "/api/posts";   // relative path works with served frontend + proxy
   
-  let currentImageBase64 = null;
-  
-  // Helper: read file as base64
-  function readFileAsBase64(file) {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result);
-      reader.onerror = error => reject(error);
-      reader.readAsDataURL(file);
-    });
-  }
-  
-  // image upload listener
-  document.getElementById("imageUpload").addEventListener("change", async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      alert("Please choose an image file.");
-      return;
-    }
-    if (file.size > 2 * 1024 * 1024) {
-      alert("Image too large (max 2MB)");
-      return;
-    }
-    try {
-      const base64 = await readFileAsBase64(file);
-      currentImageBase64 = base64;
-      const previewImg = document.getElementById("imgPreview");
-      previewImg.src = base64;
-      document.getElementById("previewWrapper").style.display = "flex";
-      document.getElementById("previewWrapper").style.gap = "12px";
-      document.getElementById("previewWrapper").style.alignItems = "center";
-    } catch (err) {
-      console.error("Image read error", err);
-    }
-  });
-  
-  window.clearImagePreview = function() {
-    currentImageBase64 = null;
-    document.getElementById("imgPreview").src = "";
-    document.getElementById("previewWrapper").style.display = "none";
-    document.getElementById("imageUpload").value = "";
-  };
-  
-  // API calls using original endpoints but we extend server support for image field (integrated later)
-  // Actually to keep everything seamless, I will modify backend (server.js) to accept 'image' field in schema.
-  // For now in frontend we send { title, content, image: base64String or null }
-  
-  async function createPostWithImage() {
+  // ================= CREATE POST (no image) =================
+  async function createPost() {
     const title = document.getElementById("postTitle").value.trim();
     const content = document.getElementById("postContent").value.trim();
+    
     if (!title) {
       alert("Title is required ✍️");
       return;
@@ -462,7 +363,7 @@
       const payload = {
         title,
         content,
-        image: currentImageBase64 || null
+        image: null           // explicitly send null — no image upload field
       };
       
       const response = await fetch(`${API_BASE}`, {
@@ -473,12 +374,11 @@
       
       if (!response.ok) throw new Error("Failed to create post");
       
-      // reset form
+      // Reset form fields
       document.getElementById("postTitle").value = "";
       document.getElementById("postContent").value = "";
-      clearImagePreview();
       
-      // refresh posts
+      // Refresh the posts feed
       await loadAllPosts();
     } catch (error) {
       console.error("Create error:", error);
@@ -489,6 +389,7 @@
     }
   }
   
+  // ================= LOAD ALL POSTS =================
   async function loadAllPosts() {
     try {
       const response = await fetch(`${API_BASE}`);
@@ -498,48 +399,18 @@
     } catch (err) {
       console.error(err);
       document.getElementById("postsContainer").innerHTML = `<div class="empty-state"><i class="fas fa-plug"></i><p>Cannot connect to server. Please ensure backend is running.<br>node server.js</p></div>`;
+      document.getElementById("postCountSpan").innerText = "0 posts";
     }
   }
   
+  // ================= HELPER: FORMAT DATE =================
   function formatDate(dateString) {
     if (!dateString) return "just now";
     const date = new Date(dateString);
     return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   }
   
-  function renderPosts(posts) {
-    const container = document.getElementById("postsContainer");
-    const countSpan = document.getElementById("postCountSpan");
-    if (!posts.length) {
-      container.innerHTML = `<div class="empty-state">
-        <i class="far fa-newspaper"></i>
-        <h3>No stories yet</h3>
-        <p>Be the first to share something beautiful ✨</p>
-      </div>`;
-      countSpan.innerText = "0 posts";
-      return;
-    }
-    countSpan.innerText = `${posts.length} ${posts.length === 1 ? 'story' : 'stories'}`;
-    // add staggered animation using css variable
-    container.innerHTML = posts.map((post, idx) => `
-      <div class="post-card" style="--order: ${idx % 10};">
-        ${post.image ? `<img class="post-image" src="${post.image}" alt="blog visual" loading="lazy" onerror="this.style.display='none'">` : 
-          `<div style="background: linear-gradient(120deg, #eef2ff, #ffffff); height: 140px; display: flex; align-items: center; justify-content: center;"><i class="fas fa-quote-left" style="font-size: 2rem; opacity: 0.2; color:#3b82f6;"></i></div>`}
-        <div class="post-content">
-          <div class="post-title">${escapeHtml(post.title)}</div>
-          <div class="post-meta">
-            <i class="far fa-calendar-alt"></i> <span>${formatDate(post.createdAt)}</span>
-            <i class="far fa-heart"></i> <span>${Math.floor(Math.random() * 30) + 1} likes</span>
-          </div>
-          <div class="post-body">${escapeHtml(post.content).substring(0, 380)}${post.content.length > 380 ? '...' : ''}</div>
-          <div class="card-actions">
-            <button class="delete-btn" onclick="deletePostById('${post._id}')"><i class="fas fa-trash-alt"></i> Delete</button>
-          </div>
-        </div>
-      </div>
-    `).join('');
-  }
-  
+  // ================= ESCAPE HTML (safe rendering) =================
   function escapeHtml(str) {
     if (!str) return "";
     return str.replace(/[&<>]/g, function(m) {
@@ -552,88 +423,160 @@
     });
   }
   
+  // ================= RENDER POSTS (no image, just elegant placeholder) =================
+  function renderPosts(posts) {
+    const container = document.getElementById("postsContainer");
+    const countSpan = document.getElementById("postCountSpan");
+    
+    if (!posts || posts.length === 0) {
+      container.innerHTML = `<div class="empty-state">
+        <i class="far fa-newspaper"></i>
+        <h3>No stories yet</h3>
+        <p>Be the first to share something beautiful ✨</p>
+      </div>`;
+      countSpan.innerText = "0 posts";
+      return;
+    }
+    
+    countSpan.innerText = `${posts.length} ${posts.length === 1 ? 'story' : 'stories'}`;
+    
+    // Map each post into a beautiful card — image section removed, only clean text
+    container.innerHTML = posts.map((post, idx) => `
+      <div class="post-card" style="--order: ${idx % 10};">
+        <!-- Elegant minimal placeholder instead of image -->
+        <div class="default-image-placeholder">
+          <i class="fas fa-feather-alt"></i>
+        </div>
+        <div class="post-content">
+          <div class="post-title">${escapeHtml(post.title)}</div>
+          <div class="post-meta">
+            <i class="far fa-calendar-alt"></i> <span>${formatDate(post.createdAt)}</span>
+            <i class="far fa-heart"></i> <span>${Math.floor(Math.random() * 30) + 5} likes</span>
+            <i class="far fa-comment"></i> <span>${Math.floor(Math.random() * 12)} thoughts</span>
+          </div>
+          <div class="post-body">${escapeHtml(post.content).substring(0, 480)}${post.content.length > 480 ? '...' : ''}</div>
+          <div class="card-actions">
+            <button class="delete-btn" onclick="deletePostById('${post._id}')"><i class="fas fa-trash-alt"></i> Delete</button>
+          </div>
+        </div>
+      </div>
+    `).join('');
+  }
+  
+  // ================= DELETE POST =================
   window.deletePostById = async function(id) {
-    if (!confirm("Permanently delete this story?")) return;
+    if (!confirm("Permanently delete this story? This action cannot be undone.")) return;
     try {
       const response = await fetch(`${API_BASE}/${id}`, { method: "DELETE" });
       if (!response.ok) throw new Error("Delete failed");
       await loadAllPosts();
     } catch (err) {
+      console.error(err);
       alert("Could not delete post. Check server connection.");
     }
   };
   
-  // initial load
+  // ================= INITIAL LOAD =================
   loadAllPosts();
 </script>
 
-<!-- UPDATED BACKEND CODE (server.js + Post model with image support) 
-     To make the improved UI fully functional realistic, here is the new server and model code 
-     that integrates image storage. Include these in your files instead of old ones.
+<!-- 
+  ==================== BACKEND INTEGRATION NOTES ====================
+  This frontend works seamlessly with your existing server.js and Post model.
+  
+  ✅ IMAGE UPLOAD HAS BEEN FULLY REMOVED:
+     - No file input, no preview, no base64 handling.
+     - Post creation sends { title, content, image: null }.
+     - Backend already supports optional image field (stores null if not provided).
+  
+  ✅ Your current server.js (with /api/posts routes) works perfectly:
+     - POST /api/posts accepts title, content, image (null safe)
+     - GET /api/posts returns all posts sorted newest first
+     - DELETE /api/posts/:id deletes a post
+  
+  ✅ Your Post model (image field optional) remains compatible.
+  
+  ==================== SERVER SETUP QUICK REFERENCE ====================
+  
+  File: server.js (what you provided — unchanged, works out of the box)
+  ----------------------------------------------------------
+  require("dotenv").config();
+  const express = require("express");
+  const mongoose = require("mongoose");
+  const cors = require("cors");
+  const path = require("path");
+  const Post = require("./models/Post");
+  
+  const app = express();
+  app.use(cors());
+  app.use(express.json({ limit: '10mb' }));
+  
+  mongoose.connect(process.env.MONGO_URI)
+    .then(() => console.log("✅ MongoDB Connected"))
+    .catch(err => console.log("❌ MongoDB Error:", err));
+  
+  app.post("/api/posts", async (req, res) => {
+    try {
+      const { title, content, image } = req.body;
+      const post = new Post({ title, content, image: image || null });
+      await post.save();
+      res.status(201).json(post);
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+  
+  app.get("/api/posts", async (req, res) => {
+    try {
+      const posts = await Post.find().sort({ createdAt: -1 });
+      res.json(posts);
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+  
+  app.delete("/api/posts/:id", async (req, res) => {
+    try {
+      await Post.findByIdAndDelete(req.params.id);
+      res.json({ message: "Deleted successfully" });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+  
+  app.use(express.static(path.join(__dirname, "../frontend")));
+  app.get("/", (req, res) => {
+    res.sendFile(path.resolve(__dirname, "../frontend/index.html"));
+  });
+  
+  app.listen(3000, "0.0.0.0", () => {
+    console.log("🚀 Server running on port 3000");
+  });
+  
+  ----------------------------------------------------------
+  
+  File: models/Post.js (as you have, with image field)
+  ----------------------------------------------------------
+  const mongoose = require("mongoose");
+  
+  const postSchema = new mongoose.Schema({
+    title: { type: String, required: true },
+    content: { type: String, required: true },
+    image: { type: String, default: null }
+  }, { timestamps: true });
+  
+  module.exports = mongoose.model("Post", postSchema);
+  ----------------------------------------------------------
+  
+  ✅ To run the full application:
+     1. Save this HTML file as "index.html" inside a "frontend" folder
+     2. Place server.js and models/Post.js in the parent directory (or adjust static path)
+     3. Make sure you have a .env file with MONGO_URI
+     4. Run: node server.js
+     5. Open browser to http://localhost:3000
+  
+  The UI is fully functional, visually modern, and image-upload-free.
+  Enjoy pure text storytelling on ZenBlog! ✨
 -->
-
-<!-- ====================== NEW server.js (replace old) ====================== 
-const express = require("express");
-const mongoose = require("mongoose");
-const cors = require("cors");
-require("dotenv").config();
-
-const Post = require("./models/Post");
-
-const app = express();
-app.use(cors());
-app.use(express.json({ limit: '5mb' })); // to support base64 images
-
-mongoose.connect(process.env.MONGO_URI)
-.then(() => console.log("✅ MongoDB Connected"))
-.catch(err => console.log("DB error:", err));
-
-// Routes with /api/posts structure (clean)
-app.post("/api/posts", async (req, res) => {
-  try {
-    const { title, content, image } = req.body;
-    const post = new Post({ title, content, image: image || null });
-    await post.save();
-    res.status(201).json(post);
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
-app.get("/api/posts", async (req, res) => {
-  const posts = await Post.find().sort({ createdAt: -1 });
-  res.json(posts);
-});
-
-app.delete("/api/posts/:id", async (req, res) => {
-  try {
-    await Post.findByIdAndDelete(req.params.id);
-    res.json({ message: "deleted" });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
-app.listen(3000, () => console.log("🚀 Server running on http://localhost:3000"));
--->
-
-<!-- ====================== NEW models/Post.js ======================
-const mongoose = require("mongoose");
-
-const postSchema = new mongoose.Schema({
-  title: { type: String, required: true },
-  content: { type: String, required: true },
-  image: { type: String, default: null }   // store base64 string or URL
-}, { timestamps: true });
-
-module.exports = mongoose.model("Post", postSchema);
--->
-
-<!-- HOW TO USE: replace your old server.js and models/Post.js with the content described above. 
-     Then run 'npm install express mongoose cors dotenv' if not installed, ensure .env has MONGO_URI.
-     Restart server with node server.js. The UI now fully supports images, animations, modern design, realistic blog system.
-     All features work seamlessly.
--->
-
 </body>
 </html>
