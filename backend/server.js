@@ -57,7 +57,7 @@ app.delete("/api/posts/:id", async (req, res) => {
 app.use(express.static(path.join(__dirname, "../frontend")));
 
 // Default route → index.html
-app.get("*/", (req, res) => {
+app.get("/", (req, res) => {
   res.sendFile(path.resolve(__dirname, "../frontend/index.html"));
 });
 
