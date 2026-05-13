@@ -2,7 +2,6 @@ require("dotenv").config();
 const express = require("express");
 const mongoose = require("mongoose");
 const cors = require("cors");
-const path = require("path"); // ✅ ADD THIS
 
 const Post = require("./models/Post");
 
@@ -53,13 +52,6 @@ app.delete("/api/posts/:id", async (req, res) => {
 
 // ================= FRONTEND SERVE (ADD THIS PART) =================
 
-// Serve static frontend
-app.use(express.static(path.join(__dirname, "../frontend")));
-
-// Default route → index.html
-app.get("/", (req, res) => {
-  res.sendFile(path.resolve(__dirname, "../frontend/index.html"));
-});
 
 
 // ================= SERVER =================
